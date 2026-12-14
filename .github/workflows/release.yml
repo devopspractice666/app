@@ -1,0 +1,63 @@
+name: build-and-bump-chart
+
+on:
+  push:
+    tags:
+      - "dev-v*"
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-push-bump:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout app
+        uses: actions/checkout@v4
+
+      - name: Image name and tag
+        id: meta
+        run: |
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          REPO=$(echo "${{ github.event.repository.name }}" | tr '[:upper:]' '[:lower:]')
+          echo "image=ghcr.io/${OWNER}/${REPO}" >> "$GITHUB_OUTPUT"
+          echo "tag=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}
+
+      - name: Checkout helmchart
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/helmchart
+          token: ${{ secrets.CHART_REPO_TOKEN }}
+          path: helmchart
+
+      - name: Bump image.tag in values.yaml
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          sed -i -E "s/^([[:space:]]*tag: ).*/\1${TAG}/" helmchart/values.yaml
+          echo "Updated values.yaml:"
+          grep -A2 "^image:" helmchart/values.yaml
+
+      - name: Commit and push chart
+        working-directory: helmchart
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add values.yaml
+          git diff --staged --quiet && echo "No change" && exit 0
+          git commit -m "chore: bump image tag to ${{ steps.meta.outputs.tag }}"
+          git push
