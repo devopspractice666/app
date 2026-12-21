@@ -1,0 +1,35 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: app-alerts
+  namespace: monitoring
+  labels:
+    release: kube-prom
+spec:
+  groups:
+    - name: app-resources
+      rules:
+        - alert: AppPodHighCPU
+          expr: |
+            sum by (pod) (
+              rate(container_cpu_usage_seconds_total{namespace="app"}[2m])
+            ) > 0.08
+          for: 1m
+          labels:
+            severity: warning
+
+        - alert: AppPodHighMemory
+          expr: |
+            sum by (pod) (
+              container_memory_working_set_bytes{namespace="app"}
+            ) > 50 * 1024 * 1024
+          for: 1m
+          labels:
+            severity: warning
+
+        - alert: AppDeploymentDown
+          expr: |
+            kube_deployment_status_replicas_available{namespace="app", deployment="app"} == 0
+          for: 30s
+          labels:
+            severity: critical

@@ -1,0 +1,21 @@
+alertmanager:
+  config:
+    global:
+      resolve_timeout: 5m
+    route:
+      receiver: telegram
+      group_by: ["alertname", "namespace"]
+      group_wait: 10s
+      group_interval: 1m
+      repeat_interval: 1h
+    receivers:
+      - name: telegram
+        telegram_configs:
+          - bot_token: "REPLACE_ME"
+            chat_id: 1866143223
+            parse_mode: HTML
+            message: |
+              {{ range .Alerts }}
+              {{ .Labels.alertname }}
+              {{ end }}
+      - name: "null"
