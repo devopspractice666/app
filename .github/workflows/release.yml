@@ -20,8 +20,7 @@ jobs:
         id: meta
         run: |
           OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
-          REPO=$(echo "${{ github.event.repository.name }}" | tr '[:upper:]' '[:lower:]')
-          echo "image=ghcr.io/${OWNER}/${REPO}" >> "$GITHUB_OUTPUT"
+          echo "webapp=ghcr.io/${OWNER}/webapp" >> "$GITHUB_OUTPUT"
           echo "tag=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
 
       - name: Login to GHCR
@@ -31,12 +30,12 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push
+      - name: Build and push webapp
         uses: docker/build-push-action@v6
         with:
-          context: .
+          context: ./webapp
           push: true
-          tags: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}
+          tags: ${{ steps.meta.outputs.webapp }}:${{ steps.meta.outputs.tag }}
 
       - name: Checkout helmchart
         uses: actions/checkout@v4
@@ -45,12 +44,12 @@ jobs:
           token: ${{ secrets.CHART_REPO_TOKEN }}
           path: helmchart
 
-      - name: Bump image.tag in values.yaml
+      - name: Bump webapp image.tag in values.yaml
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
-          sed -i -E "s/^([[:space:]]*tag: ).*/\1${TAG}/" helmchart/values.yaml
+          sed -i "s/^    tag: dev-v.*/    tag: ${TAG}/" helmchart/values.yaml
           echo "Updated values.yaml:"
-          grep -A2 "^image:" helmchart/values.yaml
+          grep -A6 "^webapp:" helmchart/values.yaml
 
       - name: Commit and push chart
         working-directory: helmchart
@@ -59,5 +58,5 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add values.yaml
           git diff --staged --quiet && echo "No change" && exit 0
-          git commit -m "chore: bump image tag to ${{ steps.meta.outputs.tag }}"
+          git commit -m "chore: bump webapp image tag to ${{ steps.meta.outputs.tag }}"
           git push
