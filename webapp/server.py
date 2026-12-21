@@ -19,7 +19,7 @@ class Handler(BaseHTTPRequestHandler):
 <body>
   <h1>Web application</h1>
   <p>Nginx sidecar проксирует запросы сюда.</p>
-  <p>Secret from Secret Manager: <b>{SECRET}</b></p>
+  <p>Secret from Secret Manager new version: <b>{SECRET}</b></p>
 </body>
 </html>
 """
